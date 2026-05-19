@@ -1264,8 +1264,20 @@ def create_cli_agent(
 
     from deepagents.middleware.summarization import create_summarization_tool_middleware
 
+    def _summarization_model_resolver(spec: str) -> Any:  # noqa: ANN401  # SDK boundary returns `BaseChatModel`
+        # Pulled from `config.create_model` lazily so this module avoids the
+        # provider-package import cost during agent-graph construction; the
+        # SDK calls it on demand when runtime context carries a string spec.
+        from deepagents_code.config import create_model as _create_model
+
+        return _create_model(spec).model
+
     agent_middleware.append(
-        create_summarization_tool_middleware(model, composite_backend)
+        create_summarization_tool_middleware(
+            model,
+            composite_backend,
+            model_resolver=_summarization_model_resolver,
+        )
     )
 
     # Create the agent
@@ -1282,5 +1294,6 @@ def create_cli_agent(
         interrupt_on=interrupt_on,
         checkpointer=checkpointer,
         subagents=all_subagents or None,
+        model_resolver=_summarization_model_resolver,
     ).with_config(config)
     return agent, composite_backend
