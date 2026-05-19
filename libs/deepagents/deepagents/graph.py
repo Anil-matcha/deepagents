@@ -233,6 +233,7 @@ def create_deep_agent(  # noqa: C901, PLR0912, PLR0915  # Complex graph assembly
     debug: bool = False,
     name: str | None = None,
     cache: BaseCache | None = None,
+    model_resolver: Callable[[str], BaseChatModel] | None = None,
 ) -> CompiledStateGraph[AgentState[ResponseT], ContextT, _InputAgentState, _OutputAgentState[ResponseT]]:  # ty: ignore[invalid-type-arguments]  # ty can't verify generic TypedDicts satisfy StateLike bound
     r"""Create a deep agent.
 
@@ -457,6 +458,14 @@ def create_deep_agent(  # noqa: C901, PLR0912, PLR0915  # Complex graph assembly
         cache: The cache to use for the agent.
 
             Passed through to [`create_agent`][langchain.agents.create_agent].
+        model_resolver: Optional callable that turns a `provider:model`
+            string into a `BaseChatModel`. Forwarded to the SDK's
+            summarization middleware so it can honor runtime overrides such
+            as `runtime.context["model"]` and
+            `runtime.context["summarization_model"]` without the SDK having
+            to import host/CLI code. When unset and runtime context supplies
+            a string spec, the summarization middleware raises a
+            `RuntimeError`.
 
     Returns:
         A configured deep agent.
@@ -552,7 +561,7 @@ def create_deep_agent(  # noqa: C901, PLR0912, PLR0915  # Complex graph assembly
                     custom_tool_descriptions=_subagent_profile.tool_description_overrides,
                     _permissions=subagent_permissions,
                 ),
-                create_summarization_middleware(subagent_model, backend),
+                create_summarization_middleware(subagent_model, backend, model_resolver=model_resolver),
                 PatchToolCallsMiddleware(),
             ]
             subagent_skills = spec.get("skills")
@@ -624,7 +633,7 @@ def create_deep_agent(  # noqa: C901, PLR0912, PLR0915  # Complex graph assembly
                 custom_tool_descriptions=_profile.tool_description_overrides,
                 _permissions=permissions,
             ),
-            create_summarization_middleware(model, backend),
+            create_summarization_middleware(model, backend, model_resolver=model_resolver),
             PatchToolCallsMiddleware(),
         ]
         if skills is not None:
@@ -696,7 +705,7 @@ def create_deep_agent(  # noqa: C901, PLR0912, PLR0915  # Complex graph assembly
         deepagent_middleware.append(sub_agent_middleware)
     deepagent_middleware.extend(
         [
-            create_summarization_middleware(model, backend),
+            create_summarization_middleware(model, backend, model_resolver=model_resolver),
             PatchToolCallsMiddleware(),
         ]
     )
